@@ -4,6 +4,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 
+// ник -> служебный адрес (настоящая почта не нужна)
+const toEmail = (nick) => `${nick.trim().toLowerCase()}@podslushka.app`;
+const NICK_RE = /^[a-z0-9_]{3,20}$/i;
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState('login');
@@ -11,7 +15,7 @@ export default function LoginPage() {
     first_name: '',
     last_name: '',
     class_name: '',
-    email: '',
+    nickname: '',
     password: '',
   });
   const [busy, setBusy] = useState(false);
@@ -21,27 +25,35 @@ export default function LoginPage() {
 
   async function submit(e) {
     e.preventDefault();
-    setBusy(true);
     setMsg(null);
+
+    if (!NICK_RE.test(form.nickname.trim())) {
+      return setMsg({
+        type: 'err',
+        text: 'Ник: 3–20 символов, только английские буквы, цифры и _',
+      });
+    }
+
+    setBusy(true);
 
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({
-        email: form.email,
+        email: toEmail(form.nickname),
         password: form.password,
       });
       setBusy(false);
-      if (error) return setMsg({ type: 'err', text: 'Неверная почта или пароль.' });
+      if (error) return setMsg({ type: 'err', text: 'Неверный ник или пароль.' });
       router.push('/');
       return;
     }
 
-    if (!form.first_name.trim() || !form.last_name.trim()) {
+    if (!form.first_name.trim() || !form.last_name.trim() || !form.class_name.trim()) {
       setBusy(false);
-      return setMsg({ type: 'err', text: 'Укажи имя и фамилию.' });
+      return setMsg({ type: 'err', text: 'Укажи имя, фамилию и класс.' });
     }
 
     const { data, error } = await supabase.auth.signUp({
-      email: form.email,
+      email: toEmail(form.nickname),
       password: form.password,
       options: {
         data: {
@@ -53,9 +65,18 @@ export default function LoginPage() {
     });
     setBusy(false);
 
-    if (error) return setMsg({ type: 'err', text: error.message });
+    if (error) {
+      const taken = /already|registered/i.test(error.message);
+      return setMsg({
+        type: 'err',
+        text: taken ? 'Такой ник уже занят.' : error.message,
+      });
+    }
     if (!data.session) {
-      return setMsg({ type: 'ok', text: 'Готово! Подтверди почту по ссылке из письма и войди.' });
+      return setMsg({
+        type: 'err',
+        text: 'В Supabase включено подтверждение почты. Выключи Confirm email.',
+      });
     }
     router.push('/');
   }
@@ -72,11 +93,18 @@ export default function LoginPage() {
             <label>Фамилия</label>
             <input value={form.last_name} onChange={set('last_name')} maxLength={50} required />
             <label>Класс (например, 7А)</label>
-            <input value={form.class_name} onChange={set('class_name')} maxLength={10} />
+            <input value={form.class_name} onChange={set('class_name')} maxLength={10} required />
           </>
         )}
-        <label>Почта</label>
-        <input type="email" value={form.email} onChange={set('email')} required />
+        <label>Ник (английские буквы, цифры, _)</label>
+        <input
+          value={form.nickname}
+          onChange={set('nickname')}
+          maxLength={20}
+          autoCapitalize="none"
+          autoCorrect="off"
+          required
+        />
         <label>Пароль (минимум 6 символов)</label>
         <input
           type="password"
