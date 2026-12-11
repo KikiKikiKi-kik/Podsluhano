@@ -207,10 +207,17 @@ function PostsList() {
     const { data } = await supabase
       .from('posts')
       .select('*')
+      .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(100);
     setPosts(data || []);
   }, []);
+
+  async function togglePin(p) {
+    const { error } = await supabase.rpc('set_pinned', { post_id: p.id, pin: !p.is_pinned });
+    if (error) alert(error.message);
+    load();
+  }
 
   useEffect(() => {
     load();
@@ -227,12 +234,20 @@ function PostsList() {
 
   return posts.map((p) => (
     <div className="card" key={p.id}>
+      {p.is_pinned && (
+        <div className="badge" style={{ marginBottom: 8 }}>
+          📌 Закреплено
+        </div>
+      )}
       <div className="post-text">{p.content}</div>
       <div className="post-meta">
         <span className="post-author">{p.author_name || 'Аноним'}</span>
         <span>{formatDate(p.created_at)}</span>
       </div>
       <div className="row">
+        <button className="secondary" onClick={() => togglePin(p)}>
+          {p.is_pinned ? 'Открепить' : 'Закрепить'}
+        </button>
         <button className="danger" onClick={() => remove(p.id)}>
           Удалить
         </button>
