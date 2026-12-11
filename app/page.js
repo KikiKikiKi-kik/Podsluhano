@@ -16,6 +16,7 @@ export default function Home() {
     supabase
       .from('posts')
       .select('*')
+      .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(100)
       .then(({ data }) => setPosts(data || []));
@@ -83,7 +84,16 @@ export default function Home() {
       {posts && posts.length === 0 && <div className="empty">Пока нет ни одного поста.</div>}
 
       {posts?.map((p) => (
-        <article className="card" key={p.id}>
+        <article
+          className="card"
+          key={p.id}
+          style={p.is_pinned ? { borderColor: 'var(--accent)', borderWidth: 2 } : undefined}
+        >
+          {p.is_pinned && (
+            <div className="badge" style={{ marginBottom: 8 }}>
+              📌 Закреплено
+            </div>
+          )}
           <div className="post-text">{p.content}</div>
           <div className="post-meta">
             <span className="post-author">{p.author_name || 'Аноним'}</span>
